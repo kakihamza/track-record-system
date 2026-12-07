@@ -50,7 +50,29 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px s
 <div id="app" hidden>
   <div class="row" style="margin-bottom:14px">
     <span id="who" class="sub" style="margin:0"></span>
-    <button class="btn" id="logout" type="button" style="background:none;color:var(--ink);border:1px solid var(--line)">Déconnexion</button>
+    <div class="actions">
+      <button class="btn" id="toggleAcc" type="button" style="background:none;color:var(--ink);border:1px solid var(--line)">Comptes</button>
+      <button class="btn" id="logout" type="button" style="background:none;color:var(--ink);border:1px solid var(--line)">Déconnexion</button>
+    </div>
+  </div>
+
+  <div class="card" id="accPanel" hidden>
+    <p style="font-weight:700;margin:0 0 10px">Comptes Affaires académiques</p>
+    <div id="accList"></div>
+    <form id="accForm" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
+      <input type="hidden" id="accId">
+      <label for="accName">Nom</label>
+      <input id="accName" required>
+      <label for="accPos">Fonction (optionnel)</label>
+      <input id="accPos">
+      <label for="accPin">Code PIN (laisser vide pour ne pas changer, si modification)</label>
+      <input id="accPin" inputmode="numeric">
+      <div style="margin-top:12px;display:flex;gap:8px">
+        <button class="btn" type="submit">Ajouter</button>
+        <button class="btn" id="accCancel" type="button" hidden style="background:none;color:var(--ink);border:1px solid var(--line)">Annuler la modification</button>
+      </div>
+      <p class="err" id="accErr" hidden></p>
+    </form>
   </div>
   <div class="card" style="padding:12px">
     <div class="row" style="gap:8px">
@@ -116,7 +138,8 @@ function render(){
     } else {
       var cd = it.confirmed_at ? new Date(it.confirmed_at).toLocaleString('fr-FR') : '';
       actions += '<span class="sub" style="margin:0;align-self:center">'+esc(STATUS_LABEL[it.status]||it.status)+
-        (it.confirmed_by? ' par '+esc(it.confirmed_by):'')+(cd? ' — '+cd:'')+'</span>';
+        (it.confirmed_by? ' par '+esc(it.confirmed_by):'')+(cd? ' — '+cd:'')+'</span>'+
+        '<button class="btn" style="background:none;color:var(--ink);border:1px solid var(--line)" data-act="pending" data-id="'+it.id+'">Annuler</button>';
     }
     div.innerHTML =
       '<div class="meta"><b>'+esc(it.matiere)+'</b>'+
@@ -168,6 +191,52 @@ listEl.addEventListener('click', function(e){
   });
 });
 
+var accPanel = document.getElementById('accPanel'), accList = document.getElementById('accList');
+var accForm = document.getElementById('accForm'), accErr = document.getElementById('accErr');
+var accId = document.getElementById('accId'), accName = document.getElementById('accName');
+var accPos = document.getElementById('accPos'), accPin = document.getElementById('accPin');
+var accCancel = document.getElementById('accCancel'), accSubmitBtn = accForm.querySelector('button[type="submit"]');
+
+document.getElementById('toggleAcc').addEventListener('click', function(){
+  accPanel.hidden = !accPanel.hidden;
+});
+
+function loadAccounts(){
+  rpc('ed_academic_accts', {tok: tok}).then(function(accts){
+    accList.innerHTML = '';
+    if(!accts.length){ accList.appendChild(el2('p','sub','Aucun autre compte pour le moment.')); }
+    accts.forEach(function(a){
+      var div = document.createElement('div'); div.className = 'row'; div.style.padding = '6px 0';
+      div.innerHTML = '<span class="meta"><b>'+esc(a.name)+'</b><span>'+esc(a.pos||'')+'</span></span>'+
+        '<button class="btn" style="background:none;color:var(--ink);border:1px solid var(--line)" data-edit-acc="'+a.id+'" data-name="'+esc(a.name)+'" data-pos="'+esc(a.pos||'')+'">Modifier</button>';
+      accList.appendChild(div);
+    });
+  }).catch(function(e){ if(/auth/i.test(e.message)) doLogout(); });
+}
+function el2(tag, cls, text){ var e = document.createElement(tag); e.className = cls; e.textContent = text; return e; }
+
+accList.addEventListener('click', function(e){
+  var btn = e.target.closest('button[data-edit-acc]'); if(!btn) return;
+  accId.value = btn.dataset.editAcc; accName.value = btn.dataset.name; accPos.value = btn.dataset.pos; accPin.value = '';
+  accSubmitBtn.textContent = 'Enregistrer'; accCancel.hidden = false;
+  accName.focus();
+});
+accCancel.addEventListener('click', function(){
+  accId.value = ''; accName.value = ''; accPos.value = ''; accPin.value = '';
+  accSubmitBtn.textContent = 'Ajouter'; accCancel.hidden = true; accErr.hidden = true;
+});
+
+accForm.addEventListener('submit', function(e){
+  e.preventDefault();
+  accErr.hidden = true;
+  rpc('ed_academic_acct_save', {tok: tok, p_id: accId.value||null, p_name: accName.value.trim(), p_pos: accPos.value.trim(), p_pin: accPin.value})
+    .then(function(){
+      accId.value=''; accName.value=''; accPos.value=''; accPin.value='';
+      accSubmitBtn.textContent = 'Ajouter'; accCancel.hidden = true;
+      loadAccounts();
+    }).catch(function(err){ accErr.textContent = err.message; accErr.hidden = false; });
+});
+
 function doLogout(){ sessionStorage.removeItem(SKT); tok = null; app.hidden = true; loginForm.hidden = false; }
 document.getElementById('logout').addEventListener('click', doLogout);
 
@@ -184,6 +253,7 @@ loginForm.addEventListener('submit', function(e){
     whoEl.textContent = res.me.name + ' (' + res.me.role + ')';
     loginForm.hidden = true; app.hidden = false;
     load(true);
+    loadAccounts();
   }).catch(function(err){
     loginErr.textContent = err.message; loginErr.hidden = false;
   });
@@ -191,10 +261,11 @@ loginForm.addEventListener('submit', function(e){
 
 if(tok){
   loginForm.hidden = true; app.hidden = false; whoEl.textContent = '…';
-  rpc('ed_pull', {tok: tok}).then(function(res){
-    whoEl.textContent = res.me.name + ' (' + res.me.role + ')';
+  rpc('ed_whoami', {tok: tok}).then(function(me){
+    whoEl.textContent = me.name + ' (' + me.role + ')';
   }).catch(doLogout);
   load(true);
+  loadAccounts();
 }
 </script>
 </body>

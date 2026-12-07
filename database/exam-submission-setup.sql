@@ -120,17 +120,64 @@ begin
   );
 end $$;
 
--- Academic Affairs / admin: confirm or reject a submission.
+-- Academic Affairs / admin: confirm, reject, or undo (back to pending) a submission.
 create or replace function ed_exam_review(tok text, p_id uuid, p_status text) returns void
 language plpgsql security definer set search_path = public, extensions as $$
 declare a ed_accounts;
 begin
   a := ed_who(tok); if a.id is null or a.role not in ('admin','academic') then raise exception 'auth'; end if;
-  if p_status not in ('confirmed','rejected') then raise exception 'bad status'; end if;
-  update ed_exam_submissions set status=p_status, confirmed_by=a.name, confirmed_at=now() where id=p_id;
+  if p_status not in ('confirmed','rejected','pending') then raise exception 'bad status'; end if;
+  if p_status='pending' then
+    update ed_exam_submissions set status='pending', confirmed_by=null, confirmed_at=null where id=p_id;
+  else
+    update ed_exam_submissions set status=p_status, confirmed_by=a.name, confirmed_at=now() where id=p_id;
+  end if;
 end $$;
 
-grant execute on function ed_exam_list(text,text,text,int,int), ed_exam_review(text,uuid,text) to anon, authenticated;
+-- Lightweight "who am I" for a stored session token, usable by any role -- including
+-- academic, which ed_pull now deliberately rejects. academic-review.html uses this to
+-- restore a session on page reload instead of ed_pull.
+create or replace function ed_whoami(tok text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare a ed_accounts;
+begin
+  a := ed_who(tok); if a.id is null then raise exception 'auth'; end if;
+  return jsonb_build_object('id',a.id,'name',a.name,'pos',a.pos,'role',a.role);
+end $$;
+
+-- Academic Affairs: list the other Academic Affairs accounts (name/position only, never PINs).
+create or replace function ed_academic_accts(tok text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare a ed_accounts;
+begin
+  a := ed_who(tok); if a.id is null or a.role<>'academic' then raise exception 'auth'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',name,'pos',pos) order by name)
+    from ed_accounts where role='academic'),'[]'::jsonb);
+end $$;
+
+-- Academic Affairs: add another Academic Affairs account, or reset one's name/PIN.
+-- Deliberately scoped to role='academic' only -- an Academic Affairs account can never
+-- create or touch an admin/staff/guest account this way.
+create or replace function ed_academic_acct_save(tok text, p_id text, p_name text, p_pos text, p_pin text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare a ed_accounts; old ed_accounts;
+begin
+  a := ed_who(tok); if a.id is null or a.role<>'academic' then raise exception 'auth'; end if;
+  if coalesce(trim(p_name),'')='' then raise exception 'bad input'; end if;
+  if coalesce(p_id,'')='' then
+    if p_pin !~ '^\d{4,12}$' then raise exception 'bad pin'; end if;
+    insert into ed_accounts values(encode(gen_random_bytes(6),'hex'),trim(p_name),trim(coalesce(p_pos,'')),'academic',crypt(p_pin,gen_salt('bf',8)));
+  else
+    select * into old from ed_accounts where id=p_id and role='academic'; if not found then raise exception 'missing'; end if;
+    if coalesce(p_pin,'')<>'' and p_pin !~ '^\d{4,12}$' then raise exception 'bad pin'; end if;
+    update ed_accounts set name=trim(p_name),pos=trim(coalesce(p_pos,'')),
+      pin_hash=case when coalesce(p_pin,'')<>'' then crypt(p_pin,gen_salt('bf',8)) else pin_hash end where id=p_id;
+    if coalesce(p_pin,'')<>'' then delete from ed_sessions where account_id=p_id; end if;
+  end if;
+end $$;
+
+grant execute on function ed_exam_list(text,text,text,int,int), ed_exam_review(text,uuid,text),
+  ed_whoami(text), ed_academic_accts(text), ed_academic_acct_save(text,text,text,text,text) to anon, authenticated;
 
 -- ed_acct_save (from supabase-setup.sql) hardcodes the roles it accepts, so it must be
 -- redefined here too, or the admin dashboard's "Add an account" screen will reject the
