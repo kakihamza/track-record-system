@@ -19,7 +19,7 @@ h1{font:700 26px/1.2 Georgia,"Iowan Old Style",serif;margin:8px 0 4px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:14px}
 label{display:block;font-weight:600;font-size:14px;margin:14px 0 4px}
 label:first-child{margin-top:0}
-input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px}
 .btn{display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;font-family:inherit;background:var(--ink);color:var(--bg);border:0;border-radius:8px;padding:9px 16px;cursor:pointer}
 .btn.danger{background:none;color:var(--red);border:1px solid var(--red)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
@@ -39,8 +39,9 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px s
 <p class="sub">Sujets d'examen envoyés par les professeurs, en attente de vérification.</p>
 
 <form class="card" id="login">
-  <label for="id">Identifiant</label>
-  <input id="id" required autocomplete="username">
+  <label for="id">Compte</label>
+  <select id="id" required></select>
+  <input id="idOther" placeholder="Identifiant" autocomplete="username" hidden style="margin-top:8px">
   <label for="pin">Code PIN</label>
   <input id="pin" type="password" inputmode="numeric" required autocomplete="current-password">
   <div style="margin-top:16px"><button class="btn" type="submit">Se connecter</button></div>
@@ -240,10 +241,23 @@ accForm.addEventListener('submit', function(e){
 function doLogout(){ sessionStorage.removeItem(SKT); tok = null; app.hidden = true; loginForm.hidden = false; }
 document.getElementById('logout').addEventListener('click', doLogout);
 
+var idSelect = document.getElementById('id'), idOther = document.getElementById('idOther');
+function populateLogin(){
+  rpc('ed_academic_status', {}).then(function(res){
+    idSelect.innerHTML = '';
+    (res.accounts||[]).forEach(function(a){
+      var o = document.createElement('option'); o.value = a.id; o.textContent = a.name + (a.pos? ' ('+a.pos+')':''); idSelect.appendChild(o);
+    });
+    var other = document.createElement('option'); other.value = '__other__'; other.textContent = 'Autre identifiant…'; idSelect.appendChild(other);
+  }).catch(function(){});
+}
+idSelect.addEventListener('change', function(){ idOther.hidden = idSelect.value !== '__other__'; if(!idOther.hidden) idOther.focus(); });
+populateLogin();
+
 loginForm.addEventListener('submit', function(e){
   e.preventDefault();
   loginErr.hidden = true;
-  var id = document.getElementById('id').value.trim(), pin = document.getElementById('pin').value;
+  var id = (idSelect.value === '__other__' ? idOther.value.trim() : idSelect.value), pin = document.getElementById('pin').value;
   rpc('ed_login', {p_id:id, p_pin:pin}).then(function(res){
     if(res && res.error){ throw new Error('Identifiants incorrects'); }
     if(!res || !res.me || (res.me.role!=='admin' && res.me.role!=='academic')){

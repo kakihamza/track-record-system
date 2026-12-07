@@ -145,6 +145,16 @@ begin
   return jsonb_build_object('id',a.id,'name',a.name,'pos',a.pos,'role',a.role);
 end $$;
 
+-- Pre-login account list for the Academic Affairs sign-in dropdown (academic-review.html).
+-- Mirrors what ed_status() does for the main TRS login page, but scoped to role='academic'
+-- only, and callable with no token -- same reasoning as ed_status: it's just names/positions
+-- for a picklist, never PINs, never the other roles' accounts.
+create or replace function ed_academic_status() returns jsonb
+language sql security definer set search_path = public, extensions as $$
+  select jsonb_build_object('accounts',coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',name,'pos',pos) order by name)
+    from ed_accounts where role='academic'),'[]'::jsonb))
+$$;
+
 -- Academic Affairs: list the other Academic Affairs accounts (name/position only, never PINs).
 create or replace function ed_academic_accts(tok text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
@@ -177,7 +187,7 @@ begin
 end $$;
 
 grant execute on function ed_exam_list(text,text,text,int,int), ed_exam_review(text,uuid,text),
-  ed_whoami(text), ed_academic_accts(text), ed_academic_acct_save(text,text,text,text,text) to anon, authenticated;
+  ed_whoami(text), ed_academic_status(), ed_academic_accts(text), ed_academic_acct_save(text,text,text,text,text) to anon, authenticated;
 
 -- ed_acct_save (from supabase-setup.sql) hardcodes the roles it accepts, so it must be
 -- redefined here too, or the admin dashboard's "Add an account" screen will reject the
