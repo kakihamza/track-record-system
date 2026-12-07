@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Affaires académiques — TRS</title>
+<meta name="theme-color" content="#070c1a">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="shortcut icon" href="favicon.ico">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#16213a;--muted:#5b6578;--line:#d5dae3;--red:#b8321f;--green:#1f7a4d;--tint:#fdf1ef}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151d;--card:#181e2a;--ink:#e8ecf3;--muted:#9aa4b6;--line:#2a3345;--red:#ff8272;--green:#5fd19a;--tint:#2a1a1a;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 20px 56px}
+h1{font:700 26px/1.2 Georgia,"Iowan Old Style",serif;margin:8px 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:14px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 4px}
+label:first-child{margin-top:0}
+input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;font-family:inherit;background:var(--ink);color:var(--bg);border:0;border-radius:8px;padding:9px 16px;cursor:pointer}
+.btn.danger{background:none;color:var(--red);border:1px solid var(--red)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.err{color:var(--red);font-size:14px;margin-top:10px}
+.row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.meta{font-size:14px}
+.meta b{display:block;font-size:15px}
+.meta span{color:var(--muted)}
+.actions{display:flex;gap:8px}
+.empty{color:var(--muted);text-align:center;padding:30px 0}
+</style>
+</head>
+<body>
+<main>
+<p style="font-weight:700">Academie Arabe Djibouti</p>
+<h1>Affaires académiques</h1>
+<p class="sub">Sujets d'examen envoyés par les professeurs, en attente de vérification.</p>
+
+<form class="card" id="login">
+  <label for="id">Identifiant</label>
+  <input id="id" required autocomplete="username">
+  <label for="pin">Code PIN</label>
+  <input id="pin" type="password" inputmode="numeric" required autocomplete="current-password">
+  <div style="margin-top:16px"><button class="btn" type="submit">Se connecter</button></div>
+  <p class="err" id="loginErr" hidden></p>
+</form>
+
+<div id="app" hidden>
+  <div class="row" style="margin-bottom:14px">
+    <span id="who" class="sub" style="margin:0"></span>
+    <button class="btn" id="logout" type="button" style="background:none;color:var(--ink);border:1px solid var(--line)">Déconnexion</button>
+  </div>
+  <div id="list"></div>
+  <p class="empty" id="empty" hidden>Aucun sujet en attente.</p>
+</div>
+
+<script>
+window.TRACK_DB={url:"https://yntnzuoctsebxqgeqfrz.supabase.co",key:"sb_publishable_w7rDdKHWf5i5UFWE3MKccA_4ApIbqD7"};
+var SKT = 'academic-review-tok';
+
+function rpc(fn, args){
+  return fetch(TRACK_DB.url+'/rest/v1/rpc/'+fn, {
+    method:'POST',
+    headers:{'apikey':TRACK_DB.key,'Authorization':'Bearer '+TRACK_DB.key,'Content-Type':'application/json'},
+    body: JSON.stringify(args||{})
+  }).then(function(r){ return r.text().then(function(t){
+    var data; try{ data = t? JSON.parse(t) : null; }catch(e){ data = t; }
+    if(!r.ok) throw new Error((data&&data.message)||'Erreur serveur');
+    return data;
+  }); });
+}
+
+var loginForm = document.getElementById('login'), app = document.getElementById('app');
+var listEl = document.getElementById('list'), emptyEl = document.getElementById('empty');
+var loginErr = document.getElementById('loginErr'), whoEl = document.getElementById('who');
+var tok = sessionStorage.getItem(SKT);
+
+function fileUrl(path){ return TRACK_DB.url + '/storage/v1/object/public/exam-submissions/' + path; }
+
+function render(items){
+  listEl.innerHTML = '';
+  emptyEl.hidden = !!items.length;
+  items.forEach(function(it){
+    var div = document.createElement('div'); div.className = 'card row';
+    var d = new Date(it.created_at);
+    div.innerHTML =
+      '<div class="meta"><b>'+esc(it.matiere)+'</b>'+
+      '<span>'+esc(it.filiere)+' · '+esc(it.type_formation)+' · '+esc(it.type_examen)+'</span>'+
+      '<span>'+esc(it.professor_email)+' — '+d.toLocaleString('fr-FR')+'</span></div>'+
+      '<div class="actions">'+
+      '<a class="btn" style="background:none;color:var(--ink);border:1px solid var(--line)" target="_blank" rel="noopener" href="'+fileUrl(it.file_path)+'">Voir le fichier</a>'+
+      '<button class="btn" data-act="confirmed" data-id="'+it.id+'">Confirmer</button>'+
+      '<button class="btn danger" data-act="rejected" data-id="'+it.id+'">Rejeter</button>'+
+      '</div>';
+    listEl.appendChild(div);
+  });
+}
+function esc(s){ return String(s==null?'':s).replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+
+function load(){
+  rpc('ed_exam_list', {tok: tok, p_status:'pending'}).then(render).catch(function(e){
+    if(/auth/i.test(e.message)) doLogout(); else alert(e.message);
+  });
+}
+
+listEl.addEventListener('click', function(e){
+  var btn = e.target.closest('button[data-act]'); if(!btn) return;
+  btn.disabled = true;
+  rpc('ed_exam_review', {tok: tok, p_id: btn.dataset.id, p_status: btn.dataset.act}).then(load).catch(function(err){
+    alert(err.message); btn.disabled = false;
+  });
+});
+
+function doLogout(){ sessionStorage.removeItem(SKT); tok = null; app.hidden = true; loginForm.hidden = false; }
+document.getElementById('logout').addEventListener('click', doLogout);
+
+loginForm.addEventListener('submit', function(e){
+  e.preventDefault();
+  loginErr.hidden = true;
+  var id = document.getElementById('id').value.trim(), pin = document.getElementById('pin').value;
+  rpc('ed_login', {p_id:id, p_pin:pin}).then(function(res){
+    if(res && res.error){ throw new Error('Identifiants incorrects'); }
+    if(!res || !res.me || (res.me.role!=='admin' && res.me.role!=='academic')){
+      throw new Error("Ce compte n'a pas accès aux affaires académiques.");
+    }
+    tok = res.token; sessionStorage.setItem(SKT, tok);
+    whoEl.textContent = res.me.name + ' (' + res.me.role + ')';
+    loginForm.hidden = true; app.hidden = false;
+    load();
+  }).catch(function(err){
+    loginErr.textContent = err.message; loginErr.hidden = false;
+  });
+});
+
+if(tok){
+  loginForm.hidden = true; app.hidden = false; whoEl.textContent = '…';
+  rpc('ed_pull', {tok: tok}).then(function(res){
+    whoEl.textContent = res.me.name + ' (' + res.me.role + ')';
+  }).catch(doLogout);
+  load();
+}
+</script>
+</body>
+</html>

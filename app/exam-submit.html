@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Envoi des sujets d'examens — Academie Arabe</title>
+<meta name="theme-color" content="#070c1a">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="shortcut icon" href="favicon.ico">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#16213a;--muted:#5b6578;--line:#d5dae3;--red:#b8321f;--green:#1f7a4d;--tint:#fdf1ef}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151d;--card:#181e2a;--ink:#e8ecf3;--muted:#9aa4b6;--line:#2a3345;--red:#ff8272;--green:#5fd19a;--tint:#2a1a1a;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px 20px 56px}
+h1{font:700 26px/1.2 Georgia,"Iowan Old Style",serif;margin:8px 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+label{display:block;font-weight:600;font-size:14px;margin:16px 0 4px}
+label:first-child{margin-top:0}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;width:100%;font-weight:600;font-size:15px;font-family:inherit;background:var(--ink);color:var(--bg);border:0;border-radius:8px;padding:13px 20px;cursor:pointer;margin-top:22px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+button{cursor:pointer}
+.err{color:var(--red);font-size:14px;margin-top:10px}
+.hint{color:var(--muted);font-size:13px;margin-top:6px}
+.done{display:none;border:2px solid var(--green);border-radius:10px;padding:20px;background:var(--tint);text-align:center}
+.done.show{display:block}
+.done h2{font:700 20px Georgia,serif;color:var(--green);margin:0 0 8px}
+.brand{font-weight:700;letter-spacing:.02em}
+</style>
+</head>
+<body>
+<main>
+<p class="brand">Academie Arabe Djibouti</p>
+<h1>Envoi d'un sujet d'examen</h1>
+<p class="sub">2025-2026 — à remplir par le professeur. Une confirmation sera envoyée à votre adresse e-mail.</p>
+
+<form class="card" id="f">
+  <label for="email">Votre e-mail *</label>
+  <input id="email" type="email" required placeholder="nom@gmail.com">
+
+  <label for="filiere">Filière *</label>
+  <select id="filiere" required><option value="">Sélectionner</option></select>
+
+  <label for="matiere">Matière *</label>
+  <select id="matiere" required disabled><option value="">— choisir une filière d'abord —</option></select>
+
+  <label for="tform">Type de formation *</label>
+  <select id="tform" required>
+    <option value="">Sélectionner</option>
+    <option>Initiale (matin)</option>
+    <option>Continue (soir)</option>
+  </select>
+
+  <label for="texam">Type d'examen *</label>
+  <select id="texam" required>
+    <option value="">Sélectionner</option>
+    <option>Controle Continu</option>
+    <option>Controle Finale</option>
+  </select>
+
+  <label for="file">Sujet d'examen (fichier, 10 Mo max) *</label>
+  <input id="file" type="file" accept="application/pdf,.pdf,.doc,.docx" required>
+  <p class="hint">Format PDF recommandé.</p>
+
+  <button class="btn" id="submitBtn" type="submit">Envoyer</button>
+  <p class="err" id="err" hidden></p>
+</form>
+
+<div class="done" id="done">
+  <h2>Sujet bien reçu</h2>
+  <p>Merci. Une confirmation a été envoyée à votre e-mail. Les affaires académiques vérifieront votre envoi.</p>
+</div>
+</main>
+
+<script>
+window.TRACK_DB={url:"https://yntnzuoctsebxqgeqfrz.supabase.co",key:"sb_publishable_w7rDdKHWf5i5UFWE3MKccA_4ApIbqD7"};
+
+var MATIERES = {
+"Licence Comptabilité & Gestion": ["S 1 - Langue française (1)","S 1 - Langue arabe (1)","S 1 - Langue anglaise (1)","S 1 - Principes de Gestion","S 1 - Principes de Comptabilité (1)","S 1 - Principes de Statistique","S 1 - Principes de Microéconomie","S 2 - Langue française (2)","S 2 - Langue arabe (2)","S 2 - Langue anglaise (2)","S 2 - Principes des sciences du comportement","S 2 - Principes de Comptabilité (2)","S 2 - Mathématiques pures","S 2 - Principes de Macroéconomie","S 3 - Mathématiques financières","S 3 - Fondements de la recherche scientifique","S 3 - Culture islamique","S 3 - Principes de marketing","S 3 - Principes de l'informatique (1)","S 3 - gestion financière","S 3 - Comptabilité Analytique (1)","S 3 - comptabilité des sociétés de personnes","S 3 - Economie islamique","S 4 - Recherche operationnelles","S 4 - Questions de jurisprudence (fiqh) financiere contemporaine","S 4 - Principes de l'informatique (2)","S 4 - Droit commercial","S 4 - Gestion des approvisionnements","S 4 - Fiscalité(1)","S 4 - Gestion des ressources humaines","S 4 - Gestion des risques et d'assurances","S 4 - Comptabilité des sociétés de capitaux","S 4 - Comptabilité de gestion","S 4 - Comptabilité en langue anglaise/française","S 4 - Stage professionnel (4 semaines)","S 5 - Comptabilité de la Zakat","S 5 - Gestion de la fonction de production","S 5 - Audit (1)","S 5 - Comptabilité des sociétés financieres","S 5 - Comptabilité publique","S 5 - Fiscalité(2)","S 5 - Théorie de la comptabilité","S 5 - Comptabilité analytique (2)","S 5 - Comptabilité spécialisée","S 5 - Système d'informations de la gestion administrative","S 5 - Correspondance commerciale en anglais","S 5 - Gestion des affaires internationales","S 5 - Gestion de la fonction production","S 5 - Gestion stratégique","S 5 - Gestion de la qualité","S 5 - les recherches en marketing","S 5 - Gestion des relations publiques","S 5 - Administation generale","S 6 - Comptabilité internationale","S 6 - Système d'information comptable","S 6 - Audit (2)","S 6 - Comptabilité du pétrole et de l'agriculture","S 6 - Les applications comptables sur informatique","S 6 - Problèmes de la comptabilité contemporaine","S 6 - L'etude de faisabilité et l'évaluation des projets","S 6 - Stage professionnel de 8 semaines","S 6 - Théorie et le developpement de l'organisation","S 6 - Planification et contrôle de production","S 6 - Comptabilité des sociétés financières","S 6 - Questions administratives contemporaines","S 6 - Gestion des crises et des conflits","S 6 - Commerce électronique","S 6 - Gestion des Organisations Financieres"],
+"Licence Logistique": ["S 1 - Fondamentaux du droit : Introduction au droit et droit commercial","S 1 - Organisation et politique générale de l'entreprise","S 1 - Introduction à la logistique","S 1 - Comptabilité générale","S 1 - Transport aérien et opérations aéroportuaires","S 1 - Anglais I généralités","S 1 - Arabe I généralités","S 1 - Éléments fondamentaux de la communication","S 1 - Culture islamique","S 2 - Économie contemporaine et islamique","S 2 - Chaînes logistiques, transport et commerce international","S 2 - Gestion des stocks et des approvisionnements","S 2 - Transport terrestre : ferroviaire et routier","S 2 - Gestion d'entrepôts et de plateformes","S 2 - Comptabilité analytique","S 2 - Outils quantitatifs appliqués à la logistique et au transport","S 2 - Anglais II : anglais des affaires","S 2 - Outils informatiques de bureautique 1","S 3 - Économie des transports et développement durable","S 3 - Analyse financière et budgétaire (finance)","S 3 - Transport maritime de marchandises","S 3 - Géographie des transports","S 3 - Droit des transports","S 3 - Organisation logistique","S 3 - Marketing, négociation commerciale et achat","S 3 - Gestion de production et des flux internes","S 4 - Statistiques et prévisions","S 4 - Introduction au management portuaire","S 4 - Opérations portuaires","S 4 - Système d'information appliqué à la logistique et au transport","S 4 - Management d'équipe et GRH","S 4 - Anglais du transport international et de la logistique 1","S 4 - Communication professionnelle","S 4 - Management des projets logistiques","S 4 - Logistiques spécifiques","S 4 - Outils informatiques et bureautique 2","S 4 - Exploitation du transport ferroviaire","S 4 - Exploitation du transport routier","S 4 - Stage et projet facultatifs, entrepreneuriat et conférence","S 5 - Initiation au SCM (Supply Chain Management)","S 5 - Dynamique économique internationale","S 5 - Shipping et logistique portuaire","S 5 - Culture portuaire et gestion des prestations portuaires : navire, marchandise","S 5 - Anglais du transport international et de la logistique 2","S 5 - Contrôle de gestion logistique","S 5 - Techniques quantitatives et recherche opérationnelle","S 5 - Achat et supply Chain : prestations transport et/ou logistique","S 5 - Transports et intermodalité","S 5 - Douanes, transport international, incoterms, assurance","S 6 - Management des organisations","S 6 - Communication interpersonnelle et management interculturel","S 6 - Qualité et outils d'amélioration continue","S 6 - Logistique maritime (gestion de la manutention, organisation des ports)","S 6 - Escale commerciale du navire : généralités et opérations","S 6 - Stage d'étude (entre 8 et 12 semaines)","S 6 - Stratégie logistique","S 6 - tableau de bord logistique et Supply Chain","S 6 - Gestion multimodale et transport combiné","S 6 - Processus d'affrètement du transport routier"],
+"Licence Informatique": ["S 1 - Arithmétique et Logique","S 1 - Analyse mathématiques","S 1 - Algorithme et à la programmation I","S 1 - Architecture des ordinateurs","S 1 - Systèmes d'exploitation I","S 1 - Français I","S 1 - Anglais I","S 1 - Arabe I","S 2 - Algèbre linéaire","S 2 - Analyse : suites, fonctions numériques, intégrales","S 2 - Algorithme et Programmation II","S 2 - Introduction aux Réseaux","S 2 - Langage C","S 2 - Français II","S 2 - Anglais II","S 2 - Arabe II","S 3 - Probabilités & Statistiques","S 3 - Algorithme et Programmation III","S 3 - Initiation aux bases des données I","S 3 - Technologie Internet I","S 3 - Systèmes d'exploitation II","S 3 - Outils informatique","S 3 - Culture islamique","S 3 - Traitement du signal","S 3 - Transmission, Codage et équipements réseaux","S 4 - Statistiques et Echantillonage","S 4 - Administration des bases de données et Conception UML","S 4 - Technologie Internet II","S 4 - Conception et Programmation Orientée Objet","S 4 - Configuration des serveurs sous Linux","S 4 - Programmation Visual Basic","S 4 - Réseaux locaux, Concept de routage et protocoles","S 4 - Réseaux mobilles","S 5 - Base de données III","S 5 - Algorithme de graphes","S 5 - Outils et Modèle de Génie Logiciel","S 5 - Gestion des projets","S 5 - Programmation .Net","S 5 - Programmation Java","S 5 - Programmation Java EE","S 5 - Projet de Programmation","S 5 - Développement des applications mobiles","S 5 - Téléphonie sur IP","S 5 - Ingénierie des réseaux","S 6 - IHM (Interface Homme - machine)","S 6 - Data Mining","S 6 - Conception et Développement de BD Oracle","S 6 - Design et E-business","S 6 - Insertion professionnelle","S 6 - Stages","S 6 - Architectures distribuées","S 6 - Sécurité des réseaux et ACL","S 6 - Réseaux Voix et Données","S 6 - Envrionnement socio-economique des réseaux de télécommunication"],
+"Master Gestion des Affaires": ["S 1 - les methodes modernes de gestion des ressources humaines","S 1 - Methodes de la recherche scientifique","S 1 - Gestion de marketing approfondie","S 1 - Gestion financière approfondie","S 2 - Gestion des affaires internationales approfondie","S 2 - Gestion stratégique approfondie","S 2 - Théorie de l'organisation et le developpement organisationnel approfondie","S 2 - comptabilité de gestion approfondie","S 3 - gestion de la qualité globale approfondie","S 3 - système d'information de la gestion administrative approfondie","S 3 - Gestion et le financement de projet PME et PMI","S 3 - Droit du travail","S 4 - Travail de fin d'étude: memoire de recherche"],
+"Master Comptabilité": ["S 1 - Comptabilité financière approfondie","S 1 - comptabilité analytique approfondie","S 1 - gestion financière approfondie","S 1 - Methodes de la recherche scientifique","S 2 - problèmes de la comptabilité contemporaine approfondie","S 2 - Théorie comptable approfondie","S 2 - audit approfondie","S 2 - comptabilité de gestion approfondie","S 3 - Système d'information comptable approfondi","S 3 - Comptabilité des organisations financières approfondie","S 3 - Gestion et le financement de projet PME et PMI","S 3 - Droit du travail","S 4 - Travail de fin d'étude: memoire de recherche"],
+"Master Logistique": ["S 1 - Supply Chain Management, Lean management et Logistique verte","S 1 - RSE (responsabilité sociétale des entreprises), éthique et responsabilité managériale, et management des risques SE (Sécurité-Environnement)","S 1 - Géographie des flux internationaux, APPROCHE géopolitique des transports","S 1 - Management stratégique: approche de la logistique maritime et portuaire","S 2 - Transport Maritime et Stratégie d'Affaires","S 2 - Economie portuaire et Management des Terminaux","S 2 - Technologies des bateaux, manutention et politique portuaires","S 2 - Pratiques Douanières et Opérateurs Supply Chain","S 3 - Droit International Maritime et Portuaire","S 3 - Affrètement, Prestations maritimes et Négociations internationales","S 3 - Risque, Assurance Transport, Gestion de la sécurité et de la sûreté portuaire et Transport des marchandises dangereuses","S 3 - Droit du travail, relations sociales et protection sociale dans le domaine des transports","S 4 - Séminaire Communication, coaching, Cycle de conférences sur les enjeux, visites d'entreprise, Aide à l'insertion professionnelle : réseautage, emploi, entrepreneuriat et innovation","S 4 - Stage d'étude (entre 4 et 6 MOIS) / Méthodologie de la rédaction du rapport de stage"],
+"MBA": ["S 1 - Modern Methods in Human Resource Management","S 1 - Scientific Research Methods","S 1 - Advanced Marketing Management","S 1 - Advanced Financial Management","S 2 - Advanced International Business Administration","S 2 - Advanced Organization Theory & Organizational Development","S 2 - Advanced Managerial Accounting","S 2 - Advanced Strategy Management","S 3 - Advanced Total Quality Management","S 3 - Advanced Management Information Systems","S 3 - Management and Financing of Small & Medium Enterprises","S 3 - Labor Law","S 4 - Dissertation"],
+"Master Securité Reseau": ["S 1 - Transmissions en télécommunications","S 1 - Réseaux et télécommunications","S 1 - Programmation et système","S 1 - Securité Réseaux Avancée","S 2 - Bases de données avancées","S 2 - Interconnexion et routage dynamique","S 2 - Projet Tutoré Réseaux et Télécoms","S 2 - Management social et humain","S 3 - Ingénierie des réseaux – Réseaux sans fil et cellulaires","S 3 - Ingénierie de la sécurité","S 3 - Sécurité et réseaux","S 3 - Technical Reading and Writing","S 4 - Management et organisation des entreprises","S 4 - Systèmes et applications réparties","S 4 - Projet Tutoré 2 Réseaux et Télécoms","S 4 - Stage en entreprise"],
+"Master Genie Logiciel": ["S 1 - Modélisation conception objet","S 1 - Théorie des langages et compilation","S 1 - Programmation Java EE","S 1 - Web Services/Xml","S 2 - Conception informatique des systéme interactifs","S 2 - Management des projets informatique","S 2 - Composants, design patterns : composition et flexibilité","S 2 - Projet de Developpement Informatique","S 3 - Architecture Logicielle","S 3 - Methode Agiles de Gestion de Projet","S 3 - Developpement orienté Back-Office avec Java EE et .NET","S 3 - Securité Informatique","S 4 - Developpement mobile embarqué","S 4 - Programmation concurrente répartie","S 4 - Environnement professionnel","S 4 - Stage en entreprise"]
+};
+
+var filiereSel = document.getElementById('filiere'), matiereSel = document.getElementById('matiere');
+Object.keys(MATIERES).forEach(function(f){ var o=document.createElement('option'); o.textContent=f; filiereSel.appendChild(o); });
+
+filiereSel.addEventListener('change', function(){
+  var list = MATIERES[filiereSel.value] || [];
+  matiereSel.innerHTML = '';
+  if(!list.length){ matiereSel.disabled = true; matiereSel.innerHTML = '<option value="">— choisir une filière d\'abord —</option>'; return; }
+  matiereSel.disabled = false;
+  matiereSel.innerHTML = '<option value="">Sélectionner</option>' + list.map(function(m){ return '<option>'+m.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>'; }).join('');
+});
+
+function rest(path, opts){
+  opts = opts || {};
+  var h = Object.assign({apikey: TRACK_DB.key}, opts.headers||{});
+  return fetch(TRACK_DB.url + path, Object.assign({}, opts, {headers: h}))
+    .then(function(r){ if(!r.ok) return r.text().then(function(t){ throw new Error(t||('HTTP '+r.status)); }); return r; });
+}
+
+var form = document.getElementById('f'), errEl = document.getElementById('err'), btn = document.getElementById('submitBtn');
+function showErr(msg){ errEl.textContent = msg; errEl.hidden = false; }
+
+form.addEventListener('submit', function(e){
+  e.preventDefault();
+  errEl.hidden = true;
+  var email = document.getElementById('email').value.trim();
+  var filiere = filiereSel.value, matiere = matiereSel.value;
+  var tform = document.getElementById('tform').value, texam = document.getElementById('texam').value;
+  var file = document.getElementById('file').files[0];
+  if(!email || !filiere || !matiere || !tform || !texam || !file){ showErr('Merci de remplir tous les champs.'); return; }
+  if(file.size > 10*1024*1024){ showErr('Le fichier dépasse 10 Mo.'); return; }
+
+  btn.disabled = true; btn.textContent = 'Envoi en cours…';
+  var ext = (file.name.split('.').pop()||'pdf').toLowerCase().replace(/[^a-z0-9]/g,'') || 'pdf';
+  var path = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random().toString(16).slice(2)) + '.' + ext;
+
+  rest('/storage/v1/object/exam-submissions/'+path, {
+    method: 'POST',
+    headers: {'Authorization':'Bearer '+TRACK_DB.key, 'Content-Type': file.type || 'application/octet-stream'},
+    body: file
+  }).then(function(){
+    return rest('/rest/v1/rpc/ed_exam_submit', {
+      method:'POST',
+      headers:{'Authorization':'Bearer '+TRACK_DB.key,'Content-Type':'application/json'},
+      body: JSON.stringify({p_email:email,p_filiere:filiere,p_matiere:matiere,p_type_formation:tform,p_type_examen:texam,p_file_path:path,p_file_name:file.name})
+    });
+  }).then(function(){
+    form.hidden = true;
+    document.getElementById('done').classList.add('show');
+  }).catch(function(err){
+    btn.disabled = false; btn.textContent = 'Envoyer';
+    showErr("Échec de l'envoi. Vérifiez votre connexion et réessayez.");
+  });
+});
+</script>
+</body>
+</html>
