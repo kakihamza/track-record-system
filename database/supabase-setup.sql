@@ -76,6 +76,7 @@ language plpgsql security definer set search_path = public, extensions as $$
 declare a ed_accounts; recs jsonb; rl jsonb; ac jsonb; mx timestamptz;
 begin
   a := ed_who(tok); if a.id is null then raise exception 'auth'; end if;
+  if a.role='academic' then raise exception 'no access'; end if;
   select coalesce(jsonb_agg(jsonb_build_object('id',id,'d',deleted,'data',data)),'[]'::jsonb), max(updated_at)
     into recs, mx from ed_records where p_since is null or updated_at>p_since-interval '5 seconds';
   select data into rl from ed_rule where id=1;
@@ -89,7 +90,7 @@ language plpgsql security definer set search_path = public, extensions as $$
 declare a ed_accounts; r jsonb; i text;
 begin
   a := ed_who(tok); if a.id is null then raise exception 'auth'; end if;
-  if a.role='guest' then raise exception 'read only'; end if;
+  if a.role in ('guest','academic') then raise exception 'read only'; end if;
   for r in select * from jsonb_array_elements(p_up) loop
     -- a NEW record must carry the professor phone number (older records can still be updated without one)
     if not exists(select 1 from ed_records where id=r->>'id') and coalesce(trim(r->>'tel'),'')='' then raise exception 'phone required'; end if;
