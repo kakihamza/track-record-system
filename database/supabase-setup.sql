@@ -37,7 +37,7 @@ begin delete from ed_sessions where expires<now();
 
 create or replace function ed_status() returns jsonb
 language sql security definer set search_path = public, extensions as $$
-  select jsonb_build_object('accounts',coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',name,'pos',pos) order by name) from ed_accounts),'[]'::jsonb)) $$;
+  select jsonb_build_object('accounts',coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',name,'pos',pos,'role',role) order by name) from ed_accounts where role<>'academic'),'[]'::jsonb)) $$;
 
 create or replace function ed_setup(p_name text, p_pos text, p_pin text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
