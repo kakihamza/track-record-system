@@ -52,8 +52,21 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px s
     <span id="who" class="sub" style="margin:0"></span>
     <button class="btn" id="logout" type="button" style="background:none;color:var(--ink);border:1px solid var(--line)">Déconnexion</button>
   </div>
+  <div class="card" style="padding:12px">
+    <div class="row" style="gap:8px">
+      <div class="actions" id="tabs">
+        <button class="btn tab" data-status="pending" style="font-size:13px;padding:7px 12px">En attente</button>
+        <button class="btn tab" data-status="confirmed" style="font-size:13px;padding:7px 12px;background:none;color:var(--ink);border:1px solid var(--line)">Confirmés</button>
+        <button class="btn tab" data-status="rejected" style="font-size:13px;padding:7px 12px;background:none;color:var(--ink);border:1px solid var(--line)">Rejetés</button>
+        <button class="btn tab" data-status="" style="font-size:13px;padding:7px 12px;background:none;color:var(--ink);border:1px solid var(--line)">Tous (archive)</button>
+      </div>
+    </div>
+    <input id="search" placeholder="Rechercher : e-mail du professeur, matière, filière…" style="margin-top:10px">
+  </div>
+  <p class="sub" id="count" style="margin:0 0 10px"></p>
   <div id="list"></div>
-  <p class="empty" id="empty" hidden>Aucun sujet en attente.</p>
+  <p class="empty" id="empty" hidden>Aucun sujet.</p>
+  <div style="text-align:center;margin-top:10px"><button class="btn" id="more" type="button" hidden style="background:none;color:var(--ink);border:1px solid var(--line)">Charger plus</button></div>
 </div>
 
 <script>
@@ -75,40 +88,82 @@ function rpc(fn, args){
 var loginForm = document.getElementById('login'), app = document.getElementById('app');
 var listEl = document.getElementById('list'), emptyEl = document.getElementById('empty');
 var loginErr = document.getElementById('loginErr'), whoEl = document.getElementById('who');
+var tabsEl = document.getElementById('tabs'), searchEl = document.getElementById('search');
+var moreEl = document.getElementById('more'), countEl = document.getElementById('count');
 var tok = sessionStorage.getItem(SKT);
+var PAGE = 100;
+var state = { status:'pending', search:'', offset:0, items:[], total:0 };
+var searchTimer = null;
 
 function fileUrl(path){ return TRACK_DB.url + '/storage/v1/object/public/exam-submissions/' + path; }
+var STATUS_LABEL = {pending:'En attente', confirmed:'Confirmé', rejected:'Rejeté'};
+var EMPTY_LABEL = {pending:'Aucun sujet en attente.', confirmed:'Aucun sujet confirmé.', rejected:'Aucun sujet rejeté.', '':'Aucun sujet.'};
 
-function render(items){
+function render(){
+  var items = state.items;
   listEl.innerHTML = '';
   emptyEl.hidden = !!items.length;
+  emptyEl.textContent = EMPTY_LABEL[state.status] || EMPTY_LABEL[''];
+  countEl.textContent = state.total ? (items.length+' / '+state.total+' sujet(s)') : '';
+  moreEl.hidden = items.length >= state.total;
   items.forEach(function(it){
     var div = document.createElement('div'); div.className = 'card row';
     var d = new Date(it.created_at);
+    var actions = '<a class="btn" style="background:none;color:var(--ink);border:1px solid var(--line)" target="_blank" rel="noopener" href="'+fileUrl(it.file_path)+'">Voir le fichier</a>';
+    if(it.status === 'pending'){
+      actions += '<button class="btn" data-act="confirmed" data-id="'+it.id+'">Confirmer</button>'+
+        '<button class="btn danger" data-act="rejected" data-id="'+it.id+'">Rejeter</button>';
+    } else {
+      var cd = it.confirmed_at ? new Date(it.confirmed_at).toLocaleString('fr-FR') : '';
+      actions += '<span class="sub" style="margin:0;align-self:center">'+esc(STATUS_LABEL[it.status]||it.status)+
+        (it.confirmed_by? ' par '+esc(it.confirmed_by):'')+(cd? ' — '+cd:'')+'</span>';
+    }
     div.innerHTML =
       '<div class="meta"><b>'+esc(it.matiere)+'</b>'+
       '<span>'+esc(it.filiere)+' · '+esc(it.type_formation)+' · '+esc(it.type_examen)+'</span>'+
       '<span>'+esc(it.professor_email)+' — '+d.toLocaleString('fr-FR')+'</span></div>'+
-      '<div class="actions">'+
-      '<a class="btn" style="background:none;color:var(--ink);border:1px solid var(--line)" target="_blank" rel="noopener" href="'+fileUrl(it.file_path)+'">Voir le fichier</a>'+
-      '<button class="btn" data-act="confirmed" data-id="'+it.id+'">Confirmer</button>'+
-      '<button class="btn danger" data-act="rejected" data-id="'+it.id+'">Rejeter</button>'+
-      '</div>';
+      '<div class="actions">'+actions+'</div>';
     listEl.appendChild(div);
   });
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
 
-function load(){
-  rpc('ed_exam_list', {tok: tok, p_status:'pending'}).then(render).catch(function(e){
-    if(/auth/i.test(e.message)) doLogout(); else alert(e.message);
-  });
+function load(reset){
+  if(reset){ state.offset = 0; state.items = []; }
+  rpc('ed_exam_list', {tok: tok, p_status: state.status || null, p_search: state.search || null, p_limit: PAGE, p_offset: state.offset})
+    .then(function(res){
+      state.items = state.items.concat(res.items);
+      state.total = res.total;
+      state.offset = state.items.length;
+      render();
+    }).catch(function(e){
+      if(/auth/i.test(e.message)) doLogout(); else alert(e.message);
+    });
 }
+
+tabsEl.addEventListener('click', function(e){
+  var btn = e.target.closest('button[data-status]'); if(!btn) return;
+  state.status = btn.dataset.status;
+  Array.prototype.forEach.call(tabsEl.querySelectorAll('button'), function(b){
+    var on = b === btn;
+    b.style.background = on ? 'var(--ink)' : 'none';
+    b.style.color = on ? 'var(--bg)' : 'var(--ink)';
+    b.style.border = on ? '0' : '1px solid var(--line)';
+  });
+  load(true);
+});
+
+searchEl.addEventListener('input', function(){
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(function(){ state.search = searchEl.value.trim(); load(true); }, 350);
+});
+
+moreEl.addEventListener('click', function(){ load(false); });
 
 listEl.addEventListener('click', function(e){
   var btn = e.target.closest('button[data-act]'); if(!btn) return;
   btn.disabled = true;
-  rpc('ed_exam_review', {tok: tok, p_id: btn.dataset.id, p_status: btn.dataset.act}).then(load).catch(function(err){
+  rpc('ed_exam_review', {tok: tok, p_id: btn.dataset.id, p_status: btn.dataset.act}).then(function(){ load(true); }).catch(function(err){
     alert(err.message); btn.disabled = false;
   });
 });
@@ -128,7 +183,7 @@ loginForm.addEventListener('submit', function(e){
     tok = res.token; sessionStorage.setItem(SKT, tok);
     whoEl.textContent = res.me.name + ' (' + res.me.role + ')';
     loginForm.hidden = true; app.hidden = false;
-    load();
+    load(true);
   }).catch(function(err){
     loginErr.textContent = err.message; loginErr.hidden = false;
   });
@@ -139,7 +194,7 @@ if(tok){
   rpc('ed_pull', {tok: tok}).then(function(res){
     whoEl.textContent = res.me.name + ' (' + res.me.role + ')';
   }).catch(doLogout);
-  load();
+  load(true);
 }
 </script>
 </body>

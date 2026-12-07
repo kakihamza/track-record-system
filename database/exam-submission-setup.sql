@@ -89,18 +89,35 @@ begin
 end $$;
 grant execute on function ed_exam_submit(text,text,text,text,text,text,text) to anon;
 
--- Academic Affairs / admin: list submissions (default: pending only).
-create or replace function ed_exam_list(tok text, p_status text default 'pending') returns jsonb
+-- Academic Affairs / admin: list submissions. Default is pending only, but Academic
+-- Affairs can also browse the full archive (p_status null), search by professor email /
+-- matiere / filiere, and page through it (p_limit/p_offset) -- records are kept
+-- indefinitely, so this is the long-term archive view, not just a pending queue.
+create or replace function ed_exam_list(tok text, p_status text default 'pending', p_search text default null, p_limit int default 100, p_offset int default 0) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare a ed_accounts;
 begin
   a := ed_who(tok); if a.id is null or a.role not in ('admin','academic') then raise exception 'auth'; end if;
-  return coalesce((select jsonb_agg(jsonb_build_object(
-      'id',id,'created_at',created_at,'professor_email',professor_email,'filiere',filiere,
-      'matiere',matiere,'type_formation',type_formation,'type_examen',type_examen,
-      'file_name',file_name,'file_path',file_path,'status',status,'confirmed_by',confirmed_by,'confirmed_at',confirmed_at
-    ) order by created_at desc)
-    from ed_exam_submissions where p_status is null or status=p_status),'[]'::jsonb);
+  if p_limit is null or p_limit<1 or p_limit>500 then p_limit:=100; end if;
+  if p_offset is null or p_offset<0 then p_offset:=0; end if;
+  return jsonb_build_object(
+    'items', coalesce((select jsonb_agg(jsonb_build_object(
+        'id',s.id,'created_at',s.created_at,'professor_email',s.professor_email,'filiere',s.filiere,
+        'matiere',s.matiere,'type_formation',s.type_formation,'type_examen',s.type_examen,
+        'file_name',s.file_name,'file_path',s.file_path,'status',s.status,'confirmed_by',s.confirmed_by,'confirmed_at',s.confirmed_at
+      ) order by s.created_at desc)
+      from (
+        select * from ed_exam_submissions
+        where (p_status is null or status=p_status)
+          and (p_search is null or p_search='' or professor_email ilike '%'||p_search||'%' or matiere ilike '%'||p_search||'%' or filiere ilike '%'||p_search||'%')
+        order by created_at desc
+        limit p_limit offset p_offset
+      ) s
+    ),'[]'::jsonb),
+    'total', (select count(*) from ed_exam_submissions
+        where (p_status is null or status=p_status)
+          and (p_search is null or p_search='' or professor_email ilike '%'||p_search||'%' or matiere ilike '%'||p_search||'%' or filiere ilike '%'||p_search||'%'))
+  );
 end $$;
 
 -- Academic Affairs / admin: confirm or reject a submission.
@@ -113,7 +130,7 @@ begin
   update ed_exam_submissions set status=p_status, confirmed_by=a.name, confirmed_at=now() where id=p_id;
 end $$;
 
-grant execute on function ed_exam_list(text,text), ed_exam_review(text,uuid,text) to anon, authenticated;
+grant execute on function ed_exam_list(text,text,text,int,int), ed_exam_review(text,uuid,text) to anon, authenticated;
 
 -- ed_acct_save (from supabase-setup.sql) hardcodes the roles it accepts, so it must be
 -- redefined here too, or the admin dashboard's "Add an account" screen will reject the
