@@ -66,7 +66,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
   <select id="id" required></select>
   <input id="idOther" placeholder="Identifiant" autocomplete="username" hidden style="margin-top:8px">
   <label for="pin">Code PIN</label>
-  <input id="pin" type="password" inputmode="numeric" required autocomplete="current-password">
+  <input id="pin" type="password" required autocomplete="current-password">
   <div style="margin-top:16px"><button class="btn" type="submit">Se connecter</button></div>
   <p class="err" id="loginErr" hidden></p>
 </form>
@@ -91,8 +91,8 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
       <input id="accName" required>
       <label for="accPos">Fonction (optionnel)</label>
       <input id="accPos">
-      <label for="accPin">Code PIN (laisser vide pour ne pas changer, si modification)</label>
-      <input id="accPin" inputmode="numeric">
+      <label for="accPin">Code PIN, 4 à 12 lettres ou chiffres (laisser vide pour ne pas changer, si modification)</label>
+      <input id="accPin" type="password" autocomplete="new-password">
       <div style="margin-top:12px;display:flex;gap:8px">
         <button class="btn" type="submit">Ajouter</button>
         <button class="btn" id="accCancel" type="button" hidden style="background:none;color:var(--ink);border:1px solid var(--line)">Annuler la modification</button>
@@ -295,6 +295,7 @@ loginForm.addEventListener('submit', function(e){
     loadAccounts();
   }).catch(function(err){
     loginErr.textContent = err.message; loginErr.hidden = false;
+    var pinEl = document.getElementById('pin'); pinEl.value = ''; pinEl.focus();
   });
 });
 

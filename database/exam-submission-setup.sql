@@ -175,11 +175,11 @@ begin
   a := ed_who(tok); if a.id is null or a.role<>'academic' then raise exception 'auth'; end if;
   if coalesce(trim(p_name),'')='' then raise exception 'bad input'; end if;
   if coalesce(p_id,'')='' then
-    if p_pin !~ '^\d{4,12}$' then raise exception 'bad pin'; end if;
+    if p_pin !~ '^[A-Za-z0-9]{4,12}$' then raise exception 'bad pin'; end if;
     insert into ed_accounts values(encode(gen_random_bytes(6),'hex'),trim(p_name),trim(coalesce(p_pos,'')),'academic',crypt(p_pin,gen_salt('bf',8)));
   else
     select * into old from ed_accounts where id=p_id and role='academic'; if not found then raise exception 'missing'; end if;
-    if coalesce(p_pin,'')<>'' and p_pin !~ '^\d{4,12}$' then raise exception 'bad pin'; end if;
+    if coalesce(p_pin,'')<>'' and p_pin !~ '^[A-Za-z0-9]{4,12}$' then raise exception 'bad pin'; end if;
     update ed_accounts set name=trim(p_name),pos=trim(coalesce(p_pos,'')),
       pin_hash=case when coalesce(p_pin,'')<>'' then crypt(p_pin,gen_salt('bf',8)) else pin_hash end where id=p_id;
     if coalesce(p_pin,'')<>'' then delete from ed_sessions where account_id=p_id; end if;
@@ -199,12 +199,12 @@ begin
   a:=ed_who(tok); if a.role is distinct from 'admin' then raise exception 'admin only'; end if;
   if coalesce(trim(p_name),'')='' or p_role not in ('admin','staff','guest','academic') then raise exception 'bad input'; end if;
   if coalesce(p_id,'')='' then
-    if p_pin !~ '^\d{4,12}$' then raise exception 'bad pin'; end if;
+    if p_pin !~ '^[A-Za-z0-9]{4,12}$' then raise exception 'bad pin'; end if;
     insert into ed_accounts values(encode(gen_random_bytes(6),'hex'),trim(p_name),trim(coalesce(p_pos,'')),p_role,crypt(p_pin,gen_salt('bf',8)));
   else
     select * into old from ed_accounts where id=p_id; if not found then raise exception 'missing'; end if;
     if old.role='admin' and p_role<>'admin' and (select count(*) from ed_accounts where role='admin')<=1 then raise exception 'last admin'; end if;
-    if coalesce(p_pin,'')<>'' and p_pin !~ '^\d{4,12}$' then raise exception 'bad pin'; end if;
+    if coalesce(p_pin,'')<>'' and p_pin !~ '^[A-Za-z0-9]{4,12}$' then raise exception 'bad pin'; end if;
     update ed_accounts set name=trim(p_name),pos=trim(coalesce(p_pos,'')),role=p_role,
       pin_hash=case when coalesce(p_pin,'')<>'' then crypt(p_pin,gen_salt('bf',8)) else pin_hash end where id=p_id;
     if coalesce(p_pin,'')<>'' then delete from ed_sessions where account_id=p_id; end if;
